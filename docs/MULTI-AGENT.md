@@ -16,7 +16,7 @@ stream 3 -> clip.py -+        |
 
 | Role | Does | Must not |
 |---|---|---|
-| **Capture runner** (1-3 sessions) | finds a live GTA stream nobody else uses, looks at one real frame, starts `run-live.ps1` for it, restarts it if it dies | start a stream another runner already has; pass `--gameplay-confirmed` without looking |
+| **Capture runner** (1-3 sessions) | finds a live GTA stream from the authorized-sources list (`find_streams.py --authorized-only`) that nobody else uses, looks at one real frame, starts `run-live.ps1` for it, restarts it if it dies | start a stream another runner already has; pass `--gameplay-confirmed` without looking |
 | **Checker** (1 session) | looks at frames from 3 s, 10 s, 20 s of every new clip within 10 minutes and writes `output\<clip>.bad` (one line why) for bad ones | edit code or the queue by hand |
 | **Editor** (exactly 1 session) | the only one allowed to change scripts or config | share that job with anyone else |
 

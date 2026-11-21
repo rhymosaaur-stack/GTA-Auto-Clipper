@@ -19,3 +19,6 @@ private/
 
 models/person_yolox_s_2022nov.onnx
 REFERRAL-REPORT-LINK.txt
+
+# private permission records for clip sources
+authorized_sources.json

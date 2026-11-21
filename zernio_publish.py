@@ -13,6 +13,8 @@ from pathlib import Path
 
 import requests
 
+from sources import SourceNotAuthorized, check_source, load_sources, sources_path
+
 API = "https://zernio.com/api/v1"
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 PLATFORMS = (
@@ -29,6 +31,26 @@ def load_metadata(path):
     if metadata.get("test"):
         raise ValueError("test clips cannot be published")
     return metadata
+
+
+def authorized_accounts(metadata, accounts, sources, today=None):
+    """Re-check the clip's source at post time; return (allowed accounts, skipped platform messages).
+
+    Raises SourceNotAuthorized if the source is missing, unlisted, or its permission has lapsed.
+    """
+    key = metadata.get("source_channel_id")
+    if not key:
+        raise SourceNotAuthorized("clip metadata has no source_channel_id (made before the authorized-sources "
+                                  "check, or from a test run); re-clip it from an authorized source")
+    check_source(key, sources, today=today)
+    allowed, skipped = [], []
+    for platform, account_id in accounts:
+        try:
+            check_source(key, sources, platform=platform, today=today)
+            allowed.append((platform, account_id))
+        except SourceNotAuthorized as error:
+            skipped.append(str(error))
+    return allowed, skipped
 
 
 def scheduled_local_time(value):
@@ -136,8 +158,17 @@ def main():
         sys.exit("Set GTA_UNATTENDED_POSTS=1 in your private environment to enable unattended publishing.")
     accounts = [(platform, os.environ.get(variable, "")) for platform, variable in PLATFORMS]
     accounts = [(platform, account) for platform, account in accounts if account]
+    try:
+        accounts, skipped = authorized_accounts(metadata, accounts, load_sources())
+    except ValueError as error:
+        sys.exit(f"Authorized-sources file is invalid ({sources_path()}): {error}")
+    except SourceNotAuthorized as error:
+        sys.exit(f"Not posting: {error}")
+    for reason in skipped:
+        print(f"skipping: {reason}")
     if args.publish and not accounts:
-        sys.exit("Set ZERNIO_YOUTUBE_ACCOUNT_ID and/or ZERNIO_INSTAGRAM_ACCOUNT_ID in your environment.")
+        sys.exit("No destination left: set ZERNIO_YOUTUBE_ACCOUNT_ID and/or ZERNIO_INSTAGRAM_ACCOUNT_ID, "
+                 "and make sure the source's permission covers that platform.")
     api_key = os.environ.get("ZERNIO_API_KEY")
     if args.publish and not api_key:
         sys.exit("Set ZERNIO_API_KEY in your private environment. Do not put it in a prompt or source file.")

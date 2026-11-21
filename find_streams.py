@@ -12,6 +12,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from sources import SourceNotAuthorized, check_source, load_sources
+
 API = "https://www.googleapis.com/youtube/v3/search"
 
 
@@ -40,6 +42,17 @@ def find_streams(query, api_key, limit=25):
     return streams
 
 
+def mark_authorized(streams, sources):
+    """Add authorized / authorization_note to each candidate from the authorized-sources list."""
+    for stream in streams:
+        try:
+            check_source(stream.get("channel_id"), sources)
+            stream["authorized"], stream["authorization_note"] = True, None
+        except SourceNotAuthorized as error:
+            stream["authorized"], stream["authorization_note"] = False, str(error)
+    return streams
+
+
 def main():
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -50,6 +63,8 @@ def main():
     parser.add_argument("query", nargs="?", default="GTA 6")
     parser.add_argument("--max", type=int, default=25, help="candidate count (maximum 50)")
     parser.add_argument("--json", action="store_true", help="print machine-readable JSON")
+    parser.add_argument("--authorized-only", action="store_true",
+                        help="only list streams from channels in the authorized-sources list")
     args = parser.parse_args()
     api_key = os.environ.get("YOUTUBE_API_KEY")
     if not api_key:
@@ -60,11 +75,18 @@ def main():
         sys.exit(f"YouTube API returned HTTP {error.code}; check the API key and quota.")
     except Exception as error:
         sys.exit(f"Stream search failed ({type(error).__name__}). Check the network and API key.")
+    try:
+        mark_authorized(streams, load_sources())
+    except ValueError as error:
+        sys.exit(f"Authorized-sources file is invalid: {error}")
+    if args.authorized_only:
+        streams = [s for s in streams if s["authorized"]]
     if args.json:
         print(json.dumps(streams, ensure_ascii=False, indent=2))
     else:
         for rank, stream in enumerate(streams, 1):
-            print(f"[{rank}] {stream['channel']} — {stream['title']}\n    {stream['url']}")
+            tag = "AUTHORIZED" if stream["authorized"] else "not authorized"
+            print(f"[{rank}] [{tag}] {stream['channel']} — {stream['title']}\n    {stream['url']}")
             print("    Rank signal: YouTube view-count ordering; not current concurrent viewers.")
         if not streams:
             print("No live results found. Try another search phrase.")

@@ -83,9 +83,10 @@ class ClipperReleaseTests(unittest.TestCase):
         strong = [(0, 0.2, word) for word in 'holy shit that was insane'.split()]
         self.assertGreater(reaction_score(strong), 2)
 
-    def test_unknown_creator_does_not_require_a_repository_allowlist(self):
+    def test_source_identity_carries_the_channel_key_for_the_authorized_list(self):
         source = source_identity({'uploader': 'Creator', 'channel_id': 'UC-new'}, test=False)
         self.assertEqual(source['name'], 'Creator')
+        self.assertEqual(source['channel_key'], 'UC-new')
         self.assertFalse(source['test'])
 
     def test_live_capture_defaults_to_running_until_stopped(self):
