@@ -97,6 +97,33 @@ class CaptureGateTests(unittest.TestCase):
         self.assertEqual(out["authorization"], authorization_record(entry()))
 
 
+class VodModeTests(unittest.TestCase):
+    def run_main(self, argv, info):
+        import clip
+        from unittest.mock import patch
+        with patch.object(sys, "argv", ["clip.py", *argv]), patch.object(clip, "stream_info", return_value=info), \
+             patch.object(clip, "load_sources", return_value={}):
+            with self.assertRaises(SystemExit) as ctx:
+                clip.main()
+        return str(ctx.exception.code)
+
+    def test_uploaded_video_without_vod_flag_points_to_vod(self):
+        msg = self.run_main(["https://youtu.be/x", "--gameplay-confirmed"], {"is_live": False, "channel_id": YT})
+        self.assertIn("--vod", msg)
+
+    def test_live_source_with_vod_flag_is_refused(self):
+        msg = self.run_main(["https://youtu.be/x", "--gameplay-confirmed", "--vod"], {"is_live": True, "channel_id": YT})
+        self.assertIn("without --vod", msg)
+
+    def test_vod_still_requires_an_authorized_source(self):
+        msg = self.run_main(["https://youtu.be/x", "--gameplay-confirmed", "--vod"], {"is_live": False, "channel_id": YT})
+        self.assertIn("not in the authorized-sources list", msg)
+
+    def test_vod_still_requires_gameplay_confirmation(self):
+        msg = self.run_main(["https://youtu.be/x", "--vod"], {"is_live": False, "channel_id": YT})
+        self.assertIn("--gameplay-confirmed", msg)
+
+
 class PublishGateTests(unittest.TestCase):
     def test_clip_without_source_id_cannot_be_posted(self):
         with self.assertRaises(SourceNotAuthorized):

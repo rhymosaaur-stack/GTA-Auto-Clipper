@@ -74,9 +74,16 @@ Important options:
 | `--moment-source` | `chat` | Choose `chat`, `combined`, or `audio` for highlight selection |
 | `--spoken-language` | `auto` | `auto` detects the language and locks to Hindi (Hinglish captions) once a stream is clearly Hindi. `hi` / `en` force it for the whole stream |
 | `--no-chat` | off | Skip live-chat collection and use audio and speech only |
+| `--vod` | off | Clip an uploaded video or past stream instead of a live one. Same authorized-sources and `--gameplay-confirmed` checks; moments come from audio and speech (no live chat) |
 | `--output-dir` | `output/` | Custom destination folder |
 
 Examples: `--moment-source chat` uses chat reactions first; `--moment-source combined` scores chat, audio, and speech together; `--moment-source audio` uses the original audio and speech method. Chat mode falls back to audio and speech when it has no chat data.
+
+For an uploaded video or a finished stream from an authorized source, add `--vod`:
+
+```powershell
+python clip.py "https://www.youtube.com/watch?v=VIDEO_ID" --vod --gameplay-confirmed --clip-len 30 --lead-in 6 --top 2
+```
 
 Test a local video first. Test output goes to `test_out/` and cannot be published:
 

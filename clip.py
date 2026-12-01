@@ -67,7 +67,7 @@ def require_authorized_source(who, sources=None, today=None):
     except ValueError as error:
         sys.exit(f"Authorized-sources file is invalid ({sources_path()}): {error}")
     except SourceNotAuthorized as error:
-        sys.exit(f"Live capture stopped: {error}")
+        sys.exit(f"Capture stopped: {error}")
     return {**who, "credit": entry["credit"], "authorization": authorization_record(entry)}
 
 
@@ -636,6 +636,9 @@ def main():
     ap.add_argument("--moment-source", choices=("chat", "combined", "audio"), default="chat",
                     help="rank by chat reactions (default), combine chat with audio/speech, or use audio/speech only")
     ap.add_argument("--no-chat", action="store_true", help="disable live chat signals and use audio/speech scoring only")
+    ap.add_argument("--vod", action="store_true",
+                    help="clip an uploaded (non-live) video or past stream; same authorized-sources and gameplay checks, "
+                         "audio/speech scoring (no live chat)")
     ap.add_argument("--spoken-language", choices=("auto", "en", "hi"), default="auto",
                     help="auto (default): detect, and lock to Hindi once the stream is clearly Hindi (Hinglish captions); "
                          "hi / en: force it for the whole stream")
@@ -658,13 +661,16 @@ def main():
     if a.url and not a.test and not a.gameplay_confirmed:
         sys.exit("Live capture stopped: first inspect the source video and confirm actual GTA gameplay is visible. "
                  "Then rerun with --gameplay-confirmed. A GTA title or facecam alone is not gameplay.")
-    if a.no_chat:
+    if a.no_chat or a.vod:
         a.moment_source = "audio"
 
     if a.url:
         info = stream_info(a.url)
-        if not info.get("is_live") and not a.test:
-            sys.exit("The source is not live. Use --test for a local/non-live test input.")
+        if info.get("is_live") and a.vod:
+            sys.exit("This source is live: run without --vod.")
+        if not info.get("is_live") and not a.test and not a.vod:
+            sys.exit("The source is not live. For an uploaded video or past stream use --vod; "
+                     "for a local test use --file with --test.")
         who = source_identity(info, a.test)
         if not who["test"]:
             who = require_authorized_source(who)
@@ -755,6 +761,7 @@ def main():
                             "caption_position": "lower-third-of-visible-gameplay",
                             "framing": "fill-9x16" if smart_crop else "full-source-blur-fill",
                             "gameplay_confirmed": a.gameplay_confirmed,
+                            "source_kind": "vod" if a.vod else ("live" if a.url else "file"),
                             "moment_source_requested": a.moment_source,
                             "moment_source_used": chunk_moment_source,
                             "selection_signals": selection_signals,
