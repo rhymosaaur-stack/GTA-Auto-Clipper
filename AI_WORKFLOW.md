@@ -3,7 +3,7 @@
 This is the short public runbook. The paid guide adds setup screenshots, reusable prompts, channel/account setup, and a recurring unattended workflow.
 
 ```text
-1. Use a user-provided video or live link when available. Otherwise search: `python find_streams.py "GTA 6 gameplay" --max 25 --json`, evaluate the full result set, and automatically select every source within the user's standing source-rights policy. Ask once to define that policy if none exists; do not ask the user to select streams individually.
+1. Use a user-provided video or live link when available. Otherwise search: `python find_streams.py "GTA 6 gameplay" --max 25 --json`, evaluate the full result set, and automatically select every source marked `"authorized": true` (the user's `authorized_sources.json`). If the list is empty, explain that the user must add sources they have permission for; never add entries yourself.
 2. Open and inspect each selected candidate's actual video. Confirm gameplay is visible on screen; a title, thumbnail, commentary, or facecam is not enough. If the AI cannot visually inspect a source, ask for a screenshot or use a user-provided video. Also confirm every source is one the user is allowed to record and share.
 3. Capture only after that visual check: `python clip.py STREAM_URL --gameplay-confirmed --max-seconds 0 --clip-len 30 --lead-in 6 --top 2`.
 4. By default the clipper ranks moments by live-chat reactions. If chat cannot connect or a chunk has no chat messages, it falls back to audio and speech. Choose `--moment-source combined` to use all signals together, or `--moment-source audio` for audio and speech only. YouTube chat uses `YOUTUBE_API_KEY`; Twitch chat needs private Twitch credentials.

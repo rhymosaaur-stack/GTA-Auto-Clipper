@@ -6,7 +6,8 @@ The software is free and MIT-licensed. The optional AI workflow guide and prompt
 
 ## What it does
 
-- Searches current YouTube live results for a phrase such as `GTA 6` and prints machine-readable JSON for AI agents.
+- Searches current YouTube live results for a phrase such as `GTA 6` and prints machine-readable JSON for AI agents, marking each result as authorized or not.
+- Records and posts only sources on your private authorized-sources list (see below). Each entry records the permission it relies on, and every clip's JSON stores that record.
 - Requires an explicit visual confirmation before live capture, so a discussion stream or facecam-only source is not silently treated as gameplay.
 - Records a live source in rolling chunks. By default it ranks moments by live-chat reactions, then falls back to audio and speech if chat is unavailable or has no messages for a chunk. Combined chat, audio, and speech scoring is also available.
 - Starts clips a few seconds before the detected highlight (6 seconds by default).
@@ -16,7 +17,7 @@ The software is free and MIT-licensed. The optional AI workflow guide and prompt
 - Resets audio and video timestamps before burning the captions.
 - Masks swear words and sexual words in the burned-in captions (for example `s***`) so platforms do not limit the clip; the original audio is unchanged.
 - Saves MP4 and JSON metadata in `output/`. It never posts as part of clipping.
-- Schedules reviewed clips through Zernio by default. Optional unattended scheduling is available after account setup and with a standing source-rights policy; dry-run is the default.
+- Schedules reviewed clips through Zernio by default. Optional unattended scheduling is available after account setup, for sources on your authorized-sources list; dry-run is the default.
 
 ## Install
 
@@ -36,6 +37,18 @@ python find_streams.py "GTA 6" --max 25 --json
 ```
 
 The YouTube API returns live search candidates in `viewCount` order. It is not a dependable ranking of current live viewers; open a candidate and confirm the stream before use.
+
+## Authorized sources (required for live capture and posting)
+
+List every creator you are allowed to clip in `authorized_sources.json` (git-ignored; copy `authorized_sources.example.json`). Each entry needs the creator's channel ID (`UC...` for YouTube, `twitch:<login>` for Twitch), the credit line to show on clips, the platforms the permission covers, and a permission record:
+
+| `permission` field | Meaning |
+| --- | --- |
+| `type` | `campaign` (paid clipping campaign), `written` (creator's written OK), `license`, or `own` (your channel) |
+| `reference` | Campaign link, email/DM date, or licence ID, so you can show the permission later |
+| `granted_on` / `expires` | Dates the permission is valid (`expires` may be `null`) |
+
+`clip.py` refuses a live source that is not listed, is outside its dates, or has an invalid entry. `zernio_publish.py` and `publish.py` check again at post time. A clip is refused if its source was removed or its permission expired. Platforms the permission does not cover are skipped. Clips made before this check have no `source_channel_id` and must be re-clipped. `--test` runs skip the check and can never be published. Use `GTA_AUTHORIZED_SOURCES` to keep the file somewhere else. `python find_streams.py "GTA 6" --authorized-only` lists only streams you may use.
 
 ## Make clips
 
@@ -61,9 +74,16 @@ Important options:
 | `--moment-source` | `chat` | Choose `chat`, `combined`, or `audio` for highlight selection |
 | `--spoken-language` | `auto` | `auto` detects the language and locks to Hindi (Hinglish captions) once a stream is clearly Hindi. `hi` / `en` force it for the whole stream |
 | `--no-chat` | off | Skip live-chat collection and use audio and speech only |
+| `--vod` | off | Clip an uploaded video or past stream instead of a live one. Same authorized-sources and `--gameplay-confirmed` checks; moments come from audio and speech (no live chat) |
 | `--output-dir` | `output/` | Custom destination folder |
 
 Examples: `--moment-source chat` uses chat reactions first; `--moment-source combined` scores chat, audio, and speech together; `--moment-source audio` uses the original audio and speech method. Chat mode falls back to audio and speech when it has no chat data.
+
+For an uploaded video or a finished stream from an authorized source, add `--vod`:
+
+```powershell
+python clip.py "https://www.youtube.com/watch?v=VIDEO_ID" --vod --gameplay-confirmed --clip-len 30 --lead-in 6 --top 2
+```
 
 Test a local video first. Test output goes to `test_out/` and cannot be published:
 
@@ -107,7 +127,7 @@ For an AI that can access this project folder, [AI_WORKFLOW.md](AI_WORKFLOW.md) 
 
 ## Rights and platform notes
 
-This release has no creator allowlist; the user chooses the source. You are responsible for obtaining rights and permissions to record, edit, and publish the footage. Creator credit does not replace permission. YouTube search ranking does not report a verified live concurrent-viewer leaderboard. This independent fan project is not affiliated with Rockstar Games, Take-Two Interactive, YouTube, Instagram, Meta, or Zernio.
+The clipper records and posts only sources in your authorized-sources list. You are still responsible for the accuracy of that list: add a creator only after you have permission to record, edit, and publish their footage, and follow each campaign's rules. Creator credit does not replace permission. YouTube search ranking does not report a verified live concurrent-viewer leaderboard. This independent fan project is not affiliated with Rockstar Games, Take-Two Interactive, YouTube, Instagram, Meta, or Zernio.
 
 ## License
 

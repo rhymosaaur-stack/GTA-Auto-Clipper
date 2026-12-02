@@ -6,6 +6,7 @@ import argparse, glob, json, math, os, re, shutil, subprocess, sys, time
 from datetime import datetime
 import numpy as np
 from live_chat import create_live_chat_collector, score_chat_windows, summarize_chat_window
+from sources import SourceNotAuthorized, authorization_record, check_source, load_sources, source_key, sources_path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_DIR = os.path.join(HERE, "output")
@@ -53,8 +54,21 @@ def source_identity(info, test=False):
         "name": name,
         "credit": info.get("uploader") or info.get("channel") or None,
         "channel_id": info.get("channel_id"),
+        "channel_key": source_key(info),
         "test": bool(test),
     }
+
+
+def require_authorized_source(who, sources=None, today=None):
+    """Stop a live capture unless the source is on the authorized-sources list; returns `who` with credit + record."""
+    try:
+        sources = load_sources() if sources is None else sources
+        entry = check_source(who.get("channel_key"), sources, today=today)
+    except ValueError as error:
+        sys.exit(f"Authorized-sources file is invalid ({sources_path()}): {error}")
+    except SourceNotAuthorized as error:
+        sys.exit(f"Capture stopped: {error}")
+    return {**who, "credit": entry["credit"], "authorization": authorization_record(entry)}
 
 
 # ---------- recording ----------
@@ -622,6 +636,9 @@ def main():
     ap.add_argument("--moment-source", choices=("chat", "combined", "audio"), default="chat",
                     help="rank by chat reactions (default), combine chat with audio/speech, or use audio/speech only")
     ap.add_argument("--no-chat", action="store_true", help="disable live chat signals and use audio/speech scoring only")
+    ap.add_argument("--vod", action="store_true",
+                    help="clip an uploaded (non-live) video or past stream; same authorized-sources and gameplay checks, "
+                         "audio/speech scoring (no live chat)")
     ap.add_argument("--spoken-language", choices=("auto", "en", "hi"), default="auto",
                     help="auto (default): detect, and lock to Hindi once the stream is clearly Hindi (Hinglish captions); "
                          "hi / en: force it for the whole stream")
@@ -644,14 +661,21 @@ def main():
     if a.url and not a.test and not a.gameplay_confirmed:
         sys.exit("Live capture stopped: first inspect the source video and confirm actual GTA gameplay is visible. "
                  "Then rerun with --gameplay-confirmed. A GTA title or facecam alone is not gameplay.")
-    if a.no_chat:
+    if a.no_chat or a.vod:
         a.moment_source = "audio"
 
     if a.url:
         info = stream_info(a.url)
-        if not info.get("is_live") and not a.test:
-            sys.exit("The source is not live. Use --test for a local/non-live test input.")
+        if info.get("is_live") and a.vod:
+            sys.exit("This source is live: run without --vod.")
+        if not info.get("is_live") and not a.test and not a.vod:
+            sys.exit("The source is not live. For an uploaded video or past stream use --vod; "
+                     "for a local test use --file with --test.")
         who = source_identity(info, a.test)
+        if not who["test"]:
+            who = require_authorized_source(who)
+            print(f"authorized source: {who['channel_key']} ({who['authorization']['type']}: "
+                  f"{who['authorization']['reference']})")
         title = info.get("title", "")
     else:
         who, title, info = source_identity({"uploader": "local source"}, True), os.path.basename(a.file), {}
@@ -728,6 +752,8 @@ def main():
                         json.dump({
                             "video": name + ".mp4", "channel": "gta", "source_url": a.url or a.file,
                             "streamer": who["name"], "credit": who.get("credit"), "stream_title": title,
+                            "source_channel_id": who.get("channel_key"),
+                            "authorization": who.get("authorization"),
                             "score": score, "transcript": text,
                             "spoken_language": getattr(words, "spoken_language", "unknown"),
                             "caption_language": getattr(words, "caption_language", "English"),
@@ -735,6 +761,7 @@ def main():
                             "caption_position": "lower-third-of-visible-gameplay",
                             "framing": "fill-9x16" if smart_crop else "full-source-blur-fill",
                             "gameplay_confirmed": a.gameplay_confirmed,
+                            "source_kind": "vod" if a.vod else ("live" if a.url else "file"),
                             "moment_source_requested": a.moment_source,
                             "moment_source_used": chunk_moment_source,
                             "selection_signals": selection_signals,

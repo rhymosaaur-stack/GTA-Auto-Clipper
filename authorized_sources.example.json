@@ -1,0 +1,30 @@
+{
+  "_readme": "Copy to authorized_sources.json (git-ignored) and list only sources you have permission to clip. Example entries below are placeholders.",
+  "sources": [
+    {
+      "channel_id": "UCxxxxxxxxxxxxxxxxxxxxxx",
+      "name": "Example Creator",
+      "credit": "@examplecreator",
+      "permission": {
+        "type": "campaign",
+        "reference": "https://whop.com/... campaign page, joined 2026-11-20",
+        "granted_on": "2026-11-20",
+        "expires": "2026-12-31"
+      },
+      "platforms": ["youtube", "instagram"],
+      "notes": "Campaign rules: credit in caption, no reuploads over 60s."
+    },
+    {
+      "channel_id": "twitch:examplestreamer",
+      "name": "Example Streamer",
+      "credit": "@examplestreamer",
+      "permission": {
+        "type": "written",
+        "reference": "Email from business@example.com, 2026-11-19",
+        "granted_on": "2026-11-19",
+        "expires": null
+      },
+      "platforms": ["youtube"]
+    }
+  ]
+}
